@@ -145,8 +145,9 @@
     .quality-option:focus-visible, .fps-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .hint {
       position: fixed; z-index: 3; right: 22px; bottom: 20px;
+      max-width: calc(50vw - 348px); text-align: right;
       color: var(--muted); font-family: system-ui, sans-serif;
-      font-size: 13px; letter-spacing: .03em; pointer-events: none;
+      font-size: 13px; line-height: 1.45; letter-spacing: .03em; pointer-events: none;
       transition: opacity .35s ease;
     }
     #loading {
@@ -305,7 +306,7 @@
     <button class="tool-button" id="camera-toggle" type="button" aria-expanded="false" aria-controls="camera-panel" title="六个手动镜头"><svg><use href="#icon-camera"/></svg><span class="tool-label">镜头</span></button>
     <button class="tool-button" id="enter-room" type="button" hidden title="门扇已全开，进入茶室"><svg><use href="#icon-room"/></svg><span class="tool-label">入室</span></button>
     <button class="tool-button" id="glass-view" type="button" aria-pressed="true" title="显示或收起玻璃罩"><svg><use href="#icon-glass"/></svg><span class="tool-label" id="glass-label">玻璃·开</span></button>
-    <button class="tool-button" id="reset-view" type="button" title="返回庭院主视角（Alt+R）"><svg><use href="#icon-reset"/></svg><span class="tool-label">归位</span></button>
+    <button class="tool-button" id="reset-view" type="button" title="返回庭院主视角（Shift+R）"><svg><use href="#icon-reset"/></svg><span class="tool-label">归位</span></button>
     <button class="tool-button" id="pure-view" type="button" title="纯享与保存照片"><svg><use href="#icon-camera"/></svg><span class="tool-label">纯享</span></button>
   </nav>
   <section class="quality-panel" aria-label="桌面画质与帧率">
@@ -326,7 +327,7 @@
     <div class="drawer-header"><div><h2 id="guide-title">庭院指南</h2><p>从水声、花影到茶室，慢慢看。</p></div><button class="close-button" type="button" data-close-panel aria-label="关闭指南">×</button></div>
     <div class="drawer-body">
       <section class="guide-section"><h3>怎样游庭</h3><dl>
-        <div class="guide-row"><dt>环视与靠近</dt><dd>拖拽或聚焦画布后按方向键环视，滚轮、双指或按 + / - 缩放；按 Alt+R 归位。</dd></div>
+        <div class="guide-row"><dt>环视与靠近</dt><dd>拖拽或聚焦画布后按方向键环视，滚轮、双指或按 + / - 缩放；按 Shift+R 归位。</dd></div>
         <div class="guide-row"><dt>场景互动</dt><dd>打开右上角“互动”抽屉，可用键盘操作门扇、入室、三树花雨、水面涟漪、风铃与玻璃罩。</dd></div>
         <div class="guide-row"><dt>门扇与茶室</dt><dd>依次点门或在“场景互动”中切换至全开，再点“入室”；返回庭院恢复此前的玻璃罩状态。</dd></div>
         <div class="guide-row"><dt>三树花雨</dt><dd>分别点击三棵樱花树或在“场景互动”中触发；仅主动触发的花雨带落瓣气声。</dd></div>
@@ -336,7 +337,7 @@
         <div class="guide-row"><dt>纯享照片</dt><dd>隐藏操作界面；退出纯享与保存照片仍保留。</dd></div>
         <div class="guide-row"><dt>手动镜头</dt><dd>六个机位随点随停，无自动巡游。</dd></div>
       </dl></section>
-      <section class="guide-section"><h3>键盘快捷键</h3><div class="master-row" style="padding: 6px 0 2px; border-bottom: 0;"><div><strong>启用键盘快捷键</strong><small>关闭后将停用 Alt+R 归位快捷键，仍可使用工具栏“归位”按钮</small></div><button class="switch-button" id="shortcuts-toggle" type="button" aria-pressed="true">已开启</button></div></section>
+      <section class="guide-section"><h3>键盘快捷键</h3><div class="master-row" style="padding: 6px 0 2px; border-bottom: 0;"><div><strong>启用键盘快捷键</strong><small>关闭后将停用 Shift+R 归位快捷键，仍可使用工具栏“归位”按钮</small></div><button class="switch-button" id="shortcuts-toggle" type="button" aria-pressed="true">已开启</button></div></section>
       <section class="guide-section"><h3>此刻庭园</h3><div class="state-list">
         <span>全局声音</span><span id="guide-sound-state">关闭</span>
         <span>水声</span><span id="guide-water-state">开启 · 待总开关</span>
@@ -407,7 +408,7 @@
       <button class="camera-shot" type="button" data-shot="tea" aria-pressed="false"><strong>茶室入口</strong><small>门扇全开后再入室</small></button>
     </div>
   </section>
-  <div class="hint" id="scene-hint">方向键环视 · +/-缩放 · 互动抽屉 · Alt+R归位</div>
+  <div class="hint" id="scene-hint">拖拽/方向键环视 · 滚轮/+/-缩放 · 点场景或“互动”抽屉 · Shift+R归位</div>
   <section class="time-panel" aria-label="时段与光照">
     <div class="time-buttons" role="group" aria-label="预设时段">
       <button class="time-button" type="button" data-hour="7" aria-pressed="true">清晨<span>07:00</span></button>
@@ -516,7 +517,6 @@
       controls.maxPolarAngle = THREE.MathUtils.degToRad(82);
       controls.rotateSpeed = 0.62;
       controls.zoomSpeed = 1.12;
-      controls.listenToKeyEvents(canvas);
       controls.update();
 
       const hemisphere = new THREE.HemisphereLight(0xdce8ef, 0x6d715c, 0.95);
@@ -1037,7 +1037,7 @@
         for (const button of exteriorInteractButtons) button.disabled = true;
         updateCameraPresetControls();
         document.body.classList.add('room');
-        sceneHint.textContent = '方向键环顾 · +/-微调 · Alt+R归位 · 返回庭院';
+        sceneHint.textContent = '拖拽/方向键有限环顾 · 滚轮/+/-微调 · Shift+R归位 · 返回庭院';
         startCameraTween(roomPosition, roomTarget, () => {
           controls.minDistance = 1.40;
           controls.maxDistance = 3.60;
@@ -1073,7 +1073,7 @@
           updateCameraPresetControls();
           savedExteriorView = null;
           document.body.classList.remove('room');
-          sceneHint.textContent = '方向键环视 · +/-缩放 · 互动抽屉 · Alt+R归位';
+          sceneHint.textContent = '拖拽/方向键环视 · 滚轮/+/-缩放 · 点场景或“互动”抽屉 · Shift+R归位';
         }, saved.fov);
       }
       document.querySelector('#exit-room').addEventListener('click', exitRoom);
@@ -2536,7 +2536,7 @@
       }
       shortcutsToggle.addEventListener('click', () => {
         setShortcutsEnabled(!shortcutsEnabled);
-        showToast(shortcutsEnabled ? '已启用 Alt+R 归位快捷键' : '已停用键盘快捷键');
+        showToast(shortcutsEnabled ? '已启用 Shift+R 归位快捷键' : '已停用键盘快捷键');
       });
       addEventListener('keydown', event => {
         if (event.key === 'Escape') {
@@ -2545,7 +2545,7 @@
           if (roomMode) exitRoom();
           return;
         }
-        if (shortcutsEnabled && event.altKey && !event.ctrlKey && !event.metaKey && (event.key.toLowerCase() === 'r' || event.code === 'KeyR')) {
+        if (shortcutsEnabled && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'KeyR' || event.key.toLowerCase() === 'r')) {
           event.preventDefault();
           resetView();
         }
