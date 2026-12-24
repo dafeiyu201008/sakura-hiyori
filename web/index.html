@@ -436,6 +436,17 @@
       renderer.toneMappingExposure = 1.0;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      let shadowMapUpdateCount = 0;
+      function invalidateShadowMap() {
+        renderer.shadowMap.needsUpdate = true;
+      }
+      function renderScene() {
+        if (renderer.shadowMap.enabled && (renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate)) {
+          shadowMapUpdateCount++;
+        }
+        renderer.render(scene, camera);
+      }
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xdde2dd);
@@ -690,6 +701,7 @@
       const doors = [...doorOffsets.keys()].map(name => model.getObjectByName(name)).filter(Boolean);
       const movableDoors = doors.filter(door => doorOffsets.get(door.name) !== 0);
       const doorStates = ['closed', 'half', 'open'];
+      const DOOR_POSITION_EPSILON = 0.0005;
       let doorState = 'half';
       let doorsOpen = false;
       function setDoorState(next, immediate = false) {
@@ -697,13 +709,18 @@
         doorState = next;
         doorsOpen = next === 'open';
         document.querySelector('#enter-room').hidden = !doorsOpen;
+        let moved = false;
         for (const door of doors) {
           const closedX = door.userData.closedX;
           const openX = door.userData.openX;
           const ratio = next === 'open' ? 1 : next === 'half' ? 0.5 : 0;
           door.userData.targetX = closedX + (openX - closedX) * ratio;
-          if (immediate || reducedMotion) door.position.x = door.userData.targetX;
+          if (immediate || reducedMotion) {
+            if (Math.abs(door.position.x - door.userData.targetX) > DOOR_POSITION_EPSILON) moved = true;
+            door.position.x = door.userData.targetX;
+          }
         }
+        if (moved) invalidateShadowMap();
       }
       function toggleDoors() {
         const next = doorState === 'half' ? 'open' : doorState === 'open' ? 'closed' : 'half';
@@ -734,6 +751,7 @@
         koi.speed = 0.20 + (koi.phase % 0.7) * 0.08;
         koi.object.traverse(object => {
           if (!object.isMesh) return;
+          object.castShadow = false;
           const cloneWithSwim = material => {
             const clone = material.clone();
             clone.onBeforeCompile = shader => {
@@ -756,6 +774,7 @@
       const ribbons = [];
       model.traverse(object => {
         if (!object.isMesh || !/^SM_Sakura_(Silk_Ribbon|Wooden_Tag)/.test(object.name)) return;
+        object.castShadow = false;
         ribbons.push({ object, base: object.rotation.clone(), phase: ribbons.length * 0.73 });
       });
 
@@ -1879,10 +1898,22 @@
 
       function updateEnvironment(delta, elapsed) {
         const doorBlend = reducedMotion ? 1 : 1 - Math.exp(-delta * 5.2);
+        let doorsMoved = false;
         for (const door of doors) {
           const target = door.userData.targetX;
-          door.position.x += (target - door.position.x) * doorBlend;
+          const diff = target - door.position.x;
+          if (Math.abs(diff) <= DOOR_POSITION_EPSILON) {
+            if (door.position.x !== target) {
+              door.position.x = target;
+              doorsMoved = true;
+            }
+          } else {
+            door.position.x += diff * doorBlend;
+            if (Math.abs(target - door.position.x) <= DOOR_POSITION_EPSILON) door.position.x = target;
+            doorsMoved = true;
+          }
         }
+        if (doorsMoved) invalidateShadowMap();
         koiTimeUniform.value = reducedMotion ? 0 : elapsed;
         gardenTimeUniform.value = reducedMotion ? 0 : elapsed;
         if (!reducedMotion) {
@@ -1994,7 +2025,9 @@
         hemisphere.groundColor.copy(timeMix.ground);
         hemisphere.intensity = timeMix.hemiIntensity;
         key.color.copy(timeMix.keyColor);
+        const keyMoved = key.position.distanceToSquared(timeMix.keyPosition) > 1e-10;
         key.position.copy(timeMix.keyPosition);
+        if (keyMoved) invalidateShadowMap();
         key.intensity = timeMix.keyIntensity;
         rim.color.copy(timeMix.rimColor);
         rim.position.copy(timeMix.rimPosition);
@@ -2057,8 +2090,8 @@
         if (Math.abs(targetHour - currentHour) > 0.001) {
           currentHour += (targetHour - currentHour) * (1 - Math.exp(-delta * 3.2));
           if (Math.abs(targetHour - currentHour) < 0.006) currentHour = targetHour;
+          applyTime(currentHour);
         }
-        applyTime(currentHour);
       }
       for (const button of timeButtons) {
         button.addEventListener('click', () => setTargetHour(Number(button.dataset.hour)));
@@ -2128,7 +2161,7 @@
             key.shadow.map.dispose();
             key.shadow.map = null;
           }
-          renderer.shadowMap.needsUpdate = true;
+          invalidateShadowMap();
         }
         lowFpsWindows = 0;
         highFpsWindows = 0;
@@ -2183,6 +2216,7 @@
       for (const button of qualityButtons) button.addEventListener('click', () => setQualityMode(button.dataset.quality));
       for (const button of fpsButtons) button.addEventListener('click', () => setFrameLimit(Number(button.dataset.fps)));
       applyQuality(effectiveQuality);
+      invalidateShadowMap();
 
       let ready = false;
       let frames = 0;
@@ -2210,7 +2244,7 @@
         updateAudioListener(now);
         updateTime(delta);
         updateEnvironment(delta, elapsed);
-        renderer.render(scene, camera);
+        renderScene();
         frames++;
         if (now - fpsStarted >= 1500) {
           measuredFps = frames * 1000 / (now - fpsStarted);
@@ -2250,6 +2284,11 @@
           effectiveQuality,
           pixelRatio: renderer.getPixelRatio(),
           shadowSize: key.shadow.mapSize.x,
+          shadowMap: {
+            autoUpdate: renderer.shadowMap.autoUpdate,
+            needsUpdate: renderer.shadowMap.needsUpdate,
+            updates: shadowMapUpdateCount,
+          },
           textures: renderer.info.memory.textures,
           geometries: renderer.info.memory.geometries,
           bounds: size.toArray(),
@@ -2360,7 +2399,7 @@
       let lastPureCapture = { width: 0, height: 0, status: 'none' };
       function capturePureView() {
         // Render and copy in the same user-gesture task; DOM controls never enter the image.
-        renderer.render(scene, camera);
+        renderScene();
         const sourceCanvas = renderer.domElement;
         const output = document.createElement('canvas');
         output.width = sourceCanvas.width;
