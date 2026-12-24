@@ -31,6 +31,7 @@
     button { color: inherit; }
     button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #scene:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
     .identity {
       position: fixed; z-index: 3; top: 28px; left: 24px;
       pointer-events: none; user-select: none;
@@ -87,7 +88,13 @@
     .state-list span:nth-child(even) { color: var(--accent); text-align: right; }
     .text-button { min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; font: 12px/1 system-ui, sans-serif; }
     .text-button:hover { border-color: var(--accent); background: var(--selected); }
-    .guide-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .text-button:disabled { opacity: .45; cursor: default; }
+    .guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .interact-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .interact-row:last-child { border-bottom: 0; }
+    .interact-row strong { display: block; font-size: 14px; font-weight: 500; }
+    .interact-row small { display: block; margin-top: 4px; color: var(--muted); font: 11px/1.5 system-ui, sans-serif; }
+    .interact-trees { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
     .master-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 0; border-bottom: 1px solid var(--line); }
     .master-row strong { display: block; font-size: 15px; font-weight: 500; }
     .master-row small { display: block; margin-top: 5px; color: var(--muted); font: 11px/1.5 system-ui, sans-serif; }
@@ -268,10 +275,13 @@
   </script>
 </head>
 <body>
-  <canvas id="scene" aria-label="可拖拽旋转、滚轮缩放的樱花水岸小屋三维场景"></canvas>
+  <main>
+    <canvas id="scene" role="application" tabindex="0" aria-label="可拖拽或用方向键环视、滚轮或加减键缩放的樱花水岸小屋三维场景，按 Tab 进入工具栏与场景互动抽屉">樱花水岸小屋三维互动庭园：包含三棵樱花树、溪水与石桥、檐下风铃、可推开的障子门与茶室，以及方形玻璃罩。可用鼠标拖拽或键盘方向键环视、滚轮或加减键缩放，并通过工具栏中的“场景互动”抽屉操作各项庭园互动。</canvas>
+  </main>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
     <defs>
       <symbol id="icon-guide" viewBox="0 0 24 24"><path d="M4 5.5c2.8-.8 5.4-.3 8 1.5 2.6-1.8 5.2-2.3 8-1.5v13c-2.8-.8-5.4-.3-8 1.5-2.6-1.8-5.2-2.3-8-1.5zM12 7v13"/></symbol>
+      <symbol id="icon-interact" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.5"/></symbol>
       <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16 9c1.8 1.7 1.8 4.3 0 6M18.5 6.5c3 3 3 8 0 11"/></symbol>
       <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M4 8h4l1.5-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.3"/></symbol>
       <symbol id="icon-glass" viewBox="0 0 24 24"><path d="M5 19V9c0-4 2.5-6 7-6s7 2 7 6v10M3 19h18M5 16h14M12 3v13"/></symbol>
@@ -287,6 +297,7 @@
   </header>
   <nav class="toolbar" aria-label="庭园手帖工具栏">
     <button class="tool-button" id="guide-toggle" type="button" aria-expanded="false" aria-controls="guide-panel" title="庭院指南与当前开关"><svg><use href="#icon-guide"/></svg><span class="tool-label">指南</span></button>
+    <button class="tool-button" id="interact-toggle" type="button" aria-expanded="false" aria-controls="interact-panel" title="场景互动（键盘可操作门扇、花雨、水面、风铃与玻璃罩）"><svg><use href="#icon-interact"/></svg><span class="tool-label">互动</span></button>
     <div class="sound-group">
       <button class="tool-button" id="sound-toggle" type="button" aria-pressed="false" title="开启或关闭全部声音"><svg><use href="#icon-sound"/></svg><span class="tool-label" id="sound-label">声音·关</span></button>
       <button class="sound-settings-button" id="sound-settings" type="button" aria-expanded="false" aria-controls="sound-panel" aria-label="声音设置" title="主音量与三路声音开关"><svg><use href="#icon-chevron"/></svg></button>
@@ -294,7 +305,7 @@
     <button class="tool-button" id="camera-toggle" type="button" aria-expanded="false" aria-controls="camera-panel" title="六个手动镜头"><svg><use href="#icon-camera"/></svg><span class="tool-label">镜头</span></button>
     <button class="tool-button" id="enter-room" type="button" hidden title="门扇已全开，进入茶室"><svg><use href="#icon-room"/></svg><span class="tool-label">入室</span></button>
     <button class="tool-button" id="glass-view" type="button" aria-pressed="true" title="显示或收起玻璃罩"><svg><use href="#icon-glass"/></svg><span class="tool-label" id="glass-label">玻璃·开</span></button>
-    <button class="tool-button" id="reset-view" type="button" title="返回庭院主视角"><svg><use href="#icon-reset"/></svg><span class="tool-label">归位</span></button>
+    <button class="tool-button" id="reset-view" type="button" title="返回庭院主视角（Alt+R）"><svg><use href="#icon-reset"/></svg><span class="tool-label">归位</span></button>
     <button class="tool-button" id="pure-view" type="button" title="纯享与保存照片"><svg><use href="#icon-camera"/></svg><span class="tool-label">纯享</span></button>
   </nav>
   <section class="quality-panel" aria-label="桌面画质与帧率">
@@ -315,24 +326,60 @@
     <div class="drawer-header"><div><h2 id="guide-title">庭院指南</h2><p>从水声、花影到茶室，慢慢看。</p></div><button class="close-button" type="button" data-close-panel aria-label="关闭指南">×</button></div>
     <div class="drawer-body">
       <section class="guide-section"><h3>怎样游庭</h3><dl>
-        <div class="guide-row"><dt>环视与靠近</dt><dd>拖拽环视，滚轮或双指靠近。</dd></div>
-        <div class="guide-row"><dt>门扇与茶室</dt><dd>依次点门至全开，再点“入室”；返回庭院恢复此前的玻璃罩状态。</dd></div>
-        <div class="guide-row"><dt>三树花雨</dt><dd>分别点击三棵樱花树；仅主动触发的花雨带落瓣气声。</dd></div>
-        <div class="guide-row"><dt>水面涟漪</dt><dd>点击溪水与石头水面，保留原有涟漪反馈。</dd></div>
-        <div class="guide-row"><dt>檐下风铃</dt><dd>先开启声音，再点击真实风铃；无摆动自动循环声。</dd></div>
-        <div class="guide-row"><dt>玻璃罩</dt><dd>可直接点击底座真实投影，也可用右上角开关。</dd></div>
+        <div class="guide-row"><dt>环视与靠近</dt><dd>拖拽或聚焦画布后按方向键环视，滚轮、双指或按 + / - 缩放；按 Alt+R 归位。</dd></div>
+        <div class="guide-row"><dt>场景互动</dt><dd>打开右上角“互动”抽屉，可用键盘操作门扇、入室、三树花雨、水面涟漪、风铃与玻璃罩。</dd></div>
+        <div class="guide-row"><dt>门扇与茶室</dt><dd>依次点门或在“场景互动”中切换至全开，再点“入室”；返回庭院恢复此前的玻璃罩状态。</dd></div>
+        <div class="guide-row"><dt>三树花雨</dt><dd>分别点击三棵樱花树或在“场景互动”中触发；仅主动触发的花雨带落瓣气声。</dd></div>
+        <div class="guide-row"><dt>水面涟漪</dt><dd>点击溪水与石头水面，或在“场景互动”中激起涟漪。</dd></div>
+        <div class="guide-row"><dt>檐下风铃</dt><dd>先开启声音，再点击真实风铃或在“场景互动”中轻叩风铃；无摆动自动循环声。</dd></div>
+        <div class="guide-row"><dt>玻璃罩</dt><dd>可直接点击底座真实投影，也可用右上角或“场景互动”开关。</dd></div>
         <div class="guide-row"><dt>纯享照片</dt><dd>隐藏操作界面；退出纯享与保存照片仍保留。</dd></div>
         <div class="guide-row"><dt>手动镜头</dt><dd>六个机位随点随停，无自动巡游。</dd></div>
       </dl></section>
+      <section class="guide-section"><h3>键盘快捷键</h3><div class="master-row" style="padding: 6px 0 2px; border-bottom: 0;"><div><strong>启用键盘快捷键</strong><small>关闭后将停用 Alt+R 归位快捷键，仍可使用工具栏“归位”按钮</small></div><button class="switch-button" id="shortcuts-toggle" type="button" aria-pressed="true">已开启</button></div></section>
       <section class="guide-section"><h3>此刻庭园</h3><div class="state-list">
         <span>全局声音</span><span id="guide-sound-state">关闭</span>
         <span>水声</span><span id="guide-water-state">开启 · 待总开关</span>
         <span>风铃</span><span id="guide-bell-state">开启 · 待总开关</span>
         <span>落瓣气声</span><span id="guide-petal-state">开启 · 待总开关</span>
         <span>玻璃罩</span><span id="guide-glass-state">显示</span>
+        <span>键盘快捷键</span><span id="guide-shortcuts-state">开启</span>
         <span>帧率上限</span><span id="guide-fps-state">60 FPS</span>
       </div></section>
-      <section class="guide-section"><h3>细听与细看</h3><div class="guide-actions"><button class="text-button" id="guide-open-sound" type="button">声音设置</button><button class="text-button" id="guide-open-camera" type="button">选择镜头</button></div></section>
+      <section class="guide-section"><h3>细听与细看</h3><div class="guide-actions"><button class="text-button" id="guide-open-interact" type="button">场景互动</button><button class="text-button" id="guide-open-sound" type="button">声音设置</button><button class="text-button" id="guide-open-camera" type="button">选择镜头</button></div></section>
+    </div>
+  </aside>
+  <aside class="drawer" id="interact-panel" hidden aria-labelledby="interact-title">
+    <div class="drawer-header"><div><h2 id="interact-title">场景互动</h2><p>无需点击画面，即可用键盘操作庭园各项互动。</p></div><button class="close-button" type="button" data-close-panel aria-label="关闭场景互动">×</button></div>
+    <div class="drawer-body">
+      <div class="interact-row">
+        <div><strong>障子中门</strong><small>当前状态：<span id="interact-doors-state">半开</span></small></div>
+        <button class="text-button" id="interact-doors" type="button" data-exterior-interact>切换门扇</button>
+      </div>
+      <div class="interact-row">
+        <div><strong>进入茶室</strong><small>中门全开后解锁，茶室内禁用庭院外部互动</small></div>
+        <button class="text-button" id="interact-enter-room" type="button" data-exterior-interact disabled>进入茶室</button>
+      </div>
+      <section class="guide-section">
+        <h3>三树花雨</h3>
+        <div class="interact-trees">
+          <button class="text-button" type="button" data-interact-tree="0" data-exterior-interact>大樱树</button>
+          <button class="text-button" type="button" data-interact-tree="1" data-exterior-interact>中樱树</button>
+          <button class="text-button" type="button" data-interact-tree="2" data-exterior-interact>小樱树</button>
+        </div>
+      </section>
+      <div class="interact-row">
+        <div><strong>水面涟漪</strong><small>在溪水中段激起水波涟漪</small></div>
+        <button class="text-button" id="interact-ripple" type="button" data-exterior-interact>轻点水面</button>
+      </div>
+      <div class="interact-row">
+        <div><strong>檐下风铃</strong><small>开启庭园声音后播放真实风铃录音</small></div>
+        <button class="text-button" id="interact-chime" type="button" data-exterior-interact>轻叩风铃</button>
+      </div>
+      <div class="interact-row">
+        <div><strong>方形玻璃罩</strong><small>切换微缩庭园方形玻璃罩的显示与收起</small></div>
+        <button class="switch-button" id="interact-glass" type="button" aria-pressed="true" data-exterior-interact>已显示</button>
+      </div>
     </div>
   </aside>
   <aside class="drawer" id="sound-panel" hidden aria-labelledby="sound-title">
@@ -360,7 +407,7 @@
       <button class="camera-shot" type="button" data-shot="tea" aria-pressed="false"><strong>茶室入口</strong><small>门扇全开后再入室</small></button>
     </div>
   </section>
-  <div class="hint" id="scene-hint">拖拽环视 · 滚轮靠近 · 点门、樱树、水面、风铃与玻璃罩</div>
+  <div class="hint" id="scene-hint">方向键环视 · +/-缩放 · 互动抽屉 · Alt+R归位</div>
   <section class="time-panel" aria-label="时段与光照">
     <div class="time-buttons" role="group" aria-label="预设时段">
       <button class="time-button" type="button" data-hour="7" aria-pressed="true">清晨<span>07:00</span></button>
@@ -469,6 +516,7 @@
       controls.maxPolarAngle = THREE.MathUtils.degToRad(82);
       controls.rotateSpeed = 0.62;
       controls.zoomSpeed = 1.12;
+      controls.listenToKeyEvents(canvas);
       controls.update();
 
       const hemisphere = new THREE.HemisphereLight(0xdce8ef, 0x6d715c, 0.95);
@@ -697,6 +745,10 @@
         doorState = next;
         doorsOpen = next === 'open';
         document.querySelector('#enter-room').hidden = !doorsOpen;
+        const interactEnterRoom = document.querySelector('#interact-enter-room');
+        if (interactEnterRoom) interactEnterRoom.disabled = !doorsOpen;
+        const interactDoorsState = document.querySelector('#interact-doors-state');
+        if (interactDoorsState) interactDoorsState.textContent = next === 'open' ? '全开' : next === 'half' ? '半开' : '闭合';
         for (const door of doors) {
           const closedX = door.userData.closedX;
           const openX = door.userData.openX;
@@ -784,15 +836,18 @@
       const insideBox = new THREE.Box3(new THREE.Vector3(-3.65, 1.05, -3.50), new THREE.Vector3(2.45, 3.60, -1.00));
       const sceneHint = document.querySelector('#scene-hint');
       const cameraToggle = document.querySelector('#camera-toggle');
-      const handbookPanels = ['guide-panel', 'sound-panel', 'camera-panel'];
-      const handbookTriggerSelectors = { 'guide-panel': '#guide-toggle', 'sound-panel': '#sound-settings', 'camera-panel': '#camera-toggle' };
+      const handbookPanels = ['guide-panel', 'interact-panel', 'sound-panel', 'camera-panel'];
+      const handbookTriggerSelectors = {
+        'guide-panel': '#guide-toggle',
+        'interact-panel': '#interact-toggle',
+        'sound-panel': '#sound-settings',
+        'camera-panel': '#camera-toggle',
+      };
       let activeHandbookPanel = null;
       function closeHandbookPanels(restoreFocus = false) {
         const previousPanel = activeHandbookPanel;
         for (const id of handbookPanels) document.querySelector(`#${id}`).hidden = true;
-        document.querySelector('#guide-toggle').setAttribute('aria-expanded', 'false');
-        document.querySelector('#sound-settings').setAttribute('aria-expanded', 'false');
-        cameraToggle.setAttribute('aria-expanded', 'false');
+        for (const selector of Object.values(handbookTriggerSelectors)) document.querySelector(selector).setAttribute('aria-expanded', 'false');
         activeHandbookPanel = null;
         if (restoreFocus && previousPanel) document.querySelector(handbookTriggerSelectors[previousPanel]).focus({ preventScroll: true });
       }
@@ -808,11 +863,46 @@
         requestAnimationFrame(() => document.querySelector(`#${id} [data-close-panel]`)?.focus({ preventScroll: true }));
       }
       document.querySelector('#guide-toggle').addEventListener('click', () => openHandbookPanel('guide-panel'));
+      document.querySelector('#interact-toggle').addEventListener('click', () => openHandbookPanel('interact-panel'));
       document.querySelector('#sound-settings').addEventListener('click', () => openHandbookPanel('sound-panel'));
       cameraToggle.addEventListener('click', () => openHandbookPanel('camera-panel'));
+      document.querySelector('#guide-open-interact').addEventListener('click', () => openHandbookPanel('interact-panel'));
       document.querySelector('#guide-open-sound').addEventListener('click', () => openHandbookPanel('sound-panel'));
       document.querySelector('#guide-open-camera').addEventListener('click', () => openHandbookPanel('camera-panel'));
       document.querySelectorAll('[data-close-panel]').forEach(button => button.addEventListener('click', () => closeHandbookPanels(true)));
+      const exteriorInteractButtons = [...document.querySelectorAll('[data-exterior-interact]')];
+      document.querySelector('#interact-doors').addEventListener('click', () => {
+        if (roomMode || cameraTween) return;
+        toggleDoors();
+      });
+      document.querySelector('#interact-enter-room').addEventListener('click', () => {
+        enterRoom();
+      });
+      document.querySelectorAll('[data-interact-tree]').forEach(button => button.addEventListener('click', () => {
+        if (roomMode || cameraTween) return;
+        const index = Number(button.dataset.interactTree);
+        const tree = treeEmitters[index];
+        if (!tree) return;
+        spawnPetalBurst(index);
+        playPetalAir(tree);
+        if (!reducedMotion) showToast(`${tree.name}花雨已落`);
+      }));
+      document.querySelector('#interact-ripple').addEventListener('click', () => {
+        if (roomMode || cameraTween) return;
+        const streamX = 0;
+        const streamZ = riverCenter(streamX);
+        const streamPoint = new THREE.Vector3(streamX, waterSurfaceHeight(streamX, streamZ, waterTimeUniform.value), streamZ);
+        spawnRipple(streamPoint);
+        showToast('溪面已激起涟漪');
+      });
+      document.querySelector('#interact-chime').addEventListener('click', () => {
+        if (roomMode || cameraTween) return;
+        playWindChime();
+      });
+      document.querySelector('#interact-glass').addEventListener('click', () => {
+        if (roomMode || cameraTween) return;
+        toggleGlassCover();
+      });
 
       const cameraPresets = {
         home: { label: '庭院主视角', position: [19.8, 19.7, 26.5], target: [0, 2.25, -0.25], fov: 35 },
@@ -847,6 +937,43 @@
       canvas.addEventListener('pointerdown', () => {
         if (cameraTween && cameraTween.kind === 'manual') cancelCameraTween();
       }, { capture: true });
+      const keyboardOffset = new THREE.Vector3();
+      const keyboardSpherical = new THREE.Spherical();
+      canvas.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const isOrbitKey = event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'ArrowDown';
+        const isZoomIn = event.key === '+' || event.key === '=' || event.code === 'NumpadAdd';
+        const isZoomOut = event.key === '-' || event.key === '_' || event.code === 'NumpadSubtract';
+        if (!isOrbitKey && !isZoomIn && !isZoomOut) return;
+        event.preventDefault();
+        if (cameraTween) {
+          if (cameraTween.kind === 'manual') cancelCameraTween();
+          else return;
+        }
+        keyboardOffset.copy(camera.position).sub(controls.target);
+        keyboardSpherical.setFromVector3(keyboardOffset);
+        if (isOrbitKey) {
+          const rotateStep = 0.08;
+          if (event.key === 'ArrowLeft') keyboardSpherical.theta -= rotateStep;
+          if (event.key === 'ArrowRight') keyboardSpherical.theta += rotateStep;
+          if (event.key === 'ArrowUp') keyboardSpherical.phi -= rotateStep;
+          if (event.key === 'ArrowDown') keyboardSpherical.phi += rotateStep;
+          keyboardSpherical.phi = THREE.MathUtils.clamp(keyboardSpherical.phi, controls.minPolarAngle, controls.maxPolarAngle);
+          keyboardSpherical.theta = THREE.MathUtils.clamp(keyboardSpherical.theta, controls.minAzimuthAngle, controls.maxAzimuthAngle);
+        } else {
+          const zoomFactor = isZoomIn ? 0.9 : 1 / 0.9;
+          keyboardSpherical.radius = THREE.MathUtils.clamp(keyboardSpherical.radius * zoomFactor, controls.minDistance, controls.maxDistance);
+        }
+        keyboardSpherical.makeSafe();
+        keyboardOffset.setFromSpherical(keyboardSpherical);
+        camera.position.copy(controls.target).add(keyboardOffset);
+        userMoved = true;
+        if (!roomMode) {
+          activeCameraPreset = null;
+          updateCameraPresetControls();
+        }
+        controls.update();
+      });
       updateCameraPresetControls();
       window.__SAKURA_CAMERA_STATE__ = () => ({
         activePreset: activeCameraPreset, position: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov,
@@ -907,9 +1034,10 @@
         setGlassCoverVisible(false, false);
         glassButton.disabled = true;
         cameraToggle.disabled = true;
+        for (const button of exteriorInteractButtons) button.disabled = true;
         updateCameraPresetControls();
         document.body.classList.add('room');
-        sceneHint.textContent = '拖拽有限环顾 · 滚轮微调 · 返回庭院';
+        sceneHint.textContent = '方向键环顾 · +/-微调 · Alt+R归位 · 返回庭院';
         startCameraTween(roomPosition, roomTarget, () => {
           controls.minDistance = 1.40;
           controls.maxDistance = 3.60;
@@ -936,14 +1064,16 @@
           controls.update();
           glassButton.disabled = false;
           cameraToggle.disabled = false;
+          for (const button of exteriorInteractButtons) button.disabled = false;
           setGlassCoverVisible(saved.glassVisible, false);
           roomMode = false;
           document.querySelector('#enter-room').hidden = !doorsOpen;
+          document.querySelector('#interact-enter-room').disabled = !doorsOpen;
           activeCameraPreset = saved.cameraPreset || 'home';
           updateCameraPresetControls();
           savedExteriorView = null;
           document.body.classList.remove('room');
-          sceneHint.textContent = '拖拽环视 · 滚轮靠近 · 点门、樱树、水面、风铃与玻璃罩';
+          sceneHint.textContent = '方向键环视 · +/-缩放 · 互动抽屉 · Alt+R归位';
         }, saved.fov);
       }
       document.querySelector('#exit-room').addEventListener('click', exitRoom);
@@ -1580,6 +1710,11 @@
         glassButton.setAttribute('aria-pressed', String(visible));
         document.querySelector('#glass-label').textContent = visible ? '玻璃·开' : '玻璃·关';
         document.querySelector('#guide-glass-state').textContent = visible ? '显示' : '收起';
+        const interactGlass = document.querySelector('#interact-glass');
+        if (interactGlass) {
+          interactGlass.setAttribute('aria-pressed', String(visible));
+          interactGlass.textContent = visible ? '已显示' : '已收起';
+        }
         if (notify) showToast(visible ? '方形玻璃罩已显示' : '玻璃罩已隐藏');
       }
       function toggleGlassCover() {
@@ -2390,13 +2525,30 @@
       }
       document.querySelector('#capture-pure').addEventListener('click', capturePureView);
       window.__SAKURA_CAPTURE_PURE__ = capturePureView;
+      let shortcutsEnabled = true;
+      const shortcutsToggle = document.querySelector('#shortcuts-toggle');
+      const guideShortcutsState = document.querySelector('#guide-shortcuts-state');
+      function setShortcutsEnabled(enabled) {
+        shortcutsEnabled = Boolean(enabled);
+        shortcutsToggle.setAttribute('aria-pressed', String(shortcutsEnabled));
+        shortcutsToggle.textContent = shortcutsEnabled ? '已开启' : '已关闭';
+        guideShortcutsState.textContent = shortcutsEnabled ? '开启' : '关闭';
+      }
+      shortcutsToggle.addEventListener('click', () => {
+        setShortcutsEnabled(!shortcutsEnabled);
+        showToast(shortcutsEnabled ? '已启用 Alt+R 归位快捷键' : '已停用键盘快捷键');
+      });
       addEventListener('keydown', event => {
         if (event.key === 'Escape') {
           closeHandbookPanels(true);
           document.body.classList.remove('pure');
           if (roomMode) exitRoom();
+          return;
         }
-        if (event.key.toLowerCase() === 'r') resetView();
+        if (shortcutsEnabled && event.altKey && !event.ctrlKey && !event.metaKey && (event.key.toLowerCase() === 'r' || event.code === 'KeyR')) {
+          event.preventDefault();
+          resetView();
+        }
       });
       addEventListener('resize', () => {
         camera.aspect = innerWidth / innerHeight;
